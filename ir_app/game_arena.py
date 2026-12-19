@@ -1,122 +1,172 @@
+"""Arena: direction-locked roll, mode rules, gloves, crown, autofocus."""
 from __future__ import annotations
+
 import math
 from kivy.clock import Clock
-from kivy.graphics import Color, Ellipse, Line, Rectangle
+from kivy.graphics import Color, Ellipse, Line, RoundedRectangle, InstructionGroup
 from kivy.uix.widget import Widget
+from kivy.metrics import dp
+
+from .game_modes import rules as mode_rules
 
 
 class ArenaWidget(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.px = 0.5
-        self.py = 0.5
-        self.vx = 0.0
-        self.vy = 0.0
-        self.angle = 0.0
-        self.arena_scale = 1.0
+        self.mode = "box"
         self.auto_shoot = False
+        self.auto_focus = True
         self.tracers = True
         self.face = 0
         self.pattern = 0
-        self.bullets = []
-        self.tracer_lines = []
-        self._touch_id = None
-        self._fire_cd = 0.0
-        Clock.schedule_interval(self._update, 1 / 60)
+        self.facing = 0.0
+        self.throttle = 0.0
+        self.turn = 0.0
+        self.px = 0.5
+        self.py = 0.5
+        self.arena_scale = 1.0
+        self.knockouts = 0
+        self._bullets = []
+        self._last_fire = 0.0
+        self._t = 0.0
+        self._brake_t = 0.0
+        self._ig = InstructionGroup()
+        self.canvas.add(self._ig)
+        Clock.schedule_interval(self._tick, 1 / 60)
         self.bind(pos=self._redraw, size=self._redraw)
 
-    def configure(self, auto_shoot=False, tracers=True, face=0, pattern=0):
+    def configure(self, auto_shoot=False, tracers=True, face=0, pattern=0, mode="box", auto_focus=True):
         self.auto_shoot = auto_shoot
         self.tracers = tracers
         self.face = face
         self.pattern = pattern
-        self.px = self.py = 0.5
+        self.mode = mode
+        self.auto_focus = auto_focus
         self.arena_scale = 1.0
-        self.bullets.clear()
-        self.tracer_lines.clear()
 
-    def on_touch_down(self, touch):
-        if not self.collide_point(*touch.pos):
-            return False
-        if touch.x < self.center_x:
-            self._touch_id = touch.uid
-            self._aim_from_touch(touch)
+    def set_move(self, dx, dy):
+        """dx = turn, dy = forward (direction locked)."""
+        self.turn = max(-1.0, min(1.0, dx))
+        self.throttle = max(-1.0, min(1.0, dy))
+
+    def primary(self):
+        r = mode_rules(self.mode)
+        if r["gloves"]:
+            self._shove()
         else:
             self._fire()
-        return True
 
-    def on_touch_move(self, touch):
-        if touch.uid == self._touch_id:
-            self._aim_from_touch(touch)
-            return True
-        return False
-
-    def on_touch_up(self, touch):
-        if touch.uid == self._touch_id:
-            self._touch_id = None
-            self.vx = self.vy = 0
-            return True
-        return False
-
-    def _aim_from_touch(self, touch):
-        dx = (touch.x - self.x) / max(self.width, 1) - self.px
-        dy = (touch.y - self.y) / max(self.height, 1) - self.py
-        self.vx = max(-1, min(1, dx / 0.25))
-        self.vy = max(-1, min(1, dy / 0.25))
-        self.angle = math.atan2(dy, dx)
+    def _shove(self):
+        self.knockouts += 1
+        # impulse along facing
+        self.px += math.cos(self.facing) * 0.03
+        self.py += math.sin(self.facing) * 0.03
 
     def _fire(self):
-        if self._fire_cd > 0:
+        import time
+        now = time.time()
+        if now - self._last_fire < 0.22:
             return
-        self._fire_cd = 0.22
-        speed = 0.9
-        self.bullets.append({"x": self.px, "y": self.py, "vx": math.cos(self.angle) * speed, "vy": math.sin(self.angle) * speed, "life": 0.5})
-        if self.tracers:
-            self.tracer_lines.append({"x0": self.px, "y0": self.py, "x1": self.px + math.cos(self.angle) * 0.25, "y1": self.py + math.sin(self.angle) * 0.25, "life": 0.35})
-        self.vx -= math.cos(self.angle) * 0.15
-        self.vy -= math.sin(self.angle) * 0.15
+        self._last_fire = now
+        sp = 0.9
+        self._bullets.append({
+            "x": self.px, "y": self.py,
+            "vx": math.cos(self.facing) * sp,
+            "vy": math.sin(self.facing) * sp,
+            "life": 0.45,
+        })
 
-    def _update(self, dt):
-        self._fire_cd = max(0.0, self._fire_cd - dt)
-        self.px = max(0.12, min(0.88, self.px + self.vx * dt * 0.55))
-        self.py = max(0.18, min(0.82, self.py + self.vy * dt * 0.55))
-        self.arena_scale = max(0.45, self.arena_scale - dt * 0.01)
-        if self.auto_shoot and (abs(self.vx) + abs(self.vy)) > 0.2:
-            self._fire()
-        for b in self.bullets:
+    def _tick(self, dt):
+        self._t += dt
+        r = mode_rules(self.mode)
+        self.facing += self.turn * 0.09
+
+        if self.auto_focus:
+            if abs(self.turn) < 0.08:
+                self.turn *= 0.92
+            self._brake_t += dt
+            if self._brake_t > 2.5 and abs(self.throttle) > 0.5:
+                self.throttle *= 0.85
+                self._brake_t = 0.0
+
+        # direction-locked
+        speed = 0.35 * dt * 60
+        self.px += math.cos(self.facing) * self.throttle * speed * 0.02
+        self.py += math.sin(self.facing) * self.throttle * speed * 0.02
+        self.px = max(0.05, min(0.95, self.px))
+        self.py = max(0.05, min(0.95, self.py))
+
+        if r["shrink"]:
+            self.arena_scale = max(r["min_scale"], self.arena_scale - 0.00008)
+
+        if r["fall"]:
+            half = 0.42 * self.arena_scale
+            if abs(self.px - 0.5) > half or abs(self.py - 0.5) > half * 0.75:
+                self.px, self.py = 0.5, 0.5
+
+        for b in self._bullets:
             b["x"] += b["vx"] * dt
             b["y"] += b["vy"] * dt
             b["life"] -= dt
-        self.bullets = [b for b in self.bullets if b["life"] > 0]
-        for t in self.tracer_lines:
-            t["life"] -= dt
-        self.tracer_lines = [t for t in self.tracer_lines if t["life"] > 0]
+        self._bullets = [b for b in self._bullets if b["life"] > 0]
+
+        if self.auto_shoot and r["blaster"] and abs(self.throttle) > 0.2:
+            self._fire()
+
         self._redraw()
 
     def _redraw(self, *_):
-        self.canvas.clear()
-        with self.canvas:
-            Color(0.02, 0.02, 0.05, 1)
-            Rectangle(pos=self.pos, size=self.size)
-            aw = self.width * 0.8 * self.arena_scale
-            ah = self.height * 0.5 * self.arena_scale
-            ax = self.center_x - aw / 2
-            ay = self.center_y - ah / 2
-            Color(0.0, 0.85, 1.0, 0.55)
-            Line(rectangle=(ax, ay, aw, ah), width=2)
-            Color(0.0, 0.85, 1.0, 0.05)
-            Rectangle(pos=(ax, ay), size=(aw, ah))
-            for t in self.tracer_lines:
-                Color(1, 0.2, 0.2, max(0, t["life"]))
-                Line(points=[self.x + t["x0"] * self.width, self.y + t["y0"] * self.height, self.x + t["x1"] * self.width, self.y + t["y1"] * self.height], width=2)
-            for b in self.bullets:
-                Color(1, 0.15, 0.15, 0.95)
-                r = 6
-                Ellipse(pos=(self.x + b["x"] * self.width - r, self.y + b["y"] * self.height - r), size=(r * 2, r * 2))
-            pr = 18
-            px = self.x + self.px * self.width
-            py = self.y + self.py * self.height
-            Color(0.0, 0.85, 1.0, 0.95)
-            Ellipse(pos=(px - pr, py - pr), size=(pr * 2, pr * 2))
-            Color(1, 1, 1, 0.35)
-            Ellipse(pos=(px - pr * 0.4, py + pr * 0.1), size=(pr * 0.45, pr * 0.3))
+        self._ig.clear()
+        if self.width < 8:
+            return
+        r = mode_rules(self.mode)
+        # bg
+        self._ig.add(Color(0.01, 0.01, 0.04, 1))
+        self._ig.add(RoundedRectangle(pos=self.pos, size=self.size))
+
+        cx = self.x + self.width * 0.5
+        cy = self.y + self.height * 0.5
+        aw = self.width * 0.8 * self.arena_scale
+        ah = self.height * 0.45 * self.arena_scale
+        self._ig.add(Color(0.0, 0.9, 1.0, 0.75))
+        self._ig.add(Line(width=2, rounded_rectangle=(cx - aw / 2, cy - ah / 2, aw, ah, dp(20))))
+
+        px = self.x + self.px * self.width
+        py = self.y + self.py * self.height
+        rad = dp(22)
+
+        # ball
+        self._ig.add(Color(0.55, 0.1, 0.95, 1))
+        self._ig.add(Ellipse(pos=(px - rad, py - rad), size=(rad * 2, rad * 2)))
+        # visor face
+        self._ig.add(Color(0.05, 0.05, 0.08, 0.95))
+        self._ig.add(RoundedRectangle(pos=(px - rad * 0.55, py - rad * 0.1), size=(rad * 1.1, rad * 0.5), radius=[dp(4)] * 4))
+        self._ig.add(Color(0.0, 1.0, 1.0, 1))
+        self._ig.add(Ellipse(pos=(px - 10, py + 2), size=(7, 4)))
+        self._ig.add(Ellipse(pos=(px + 3, py + 2), size=(7, 4)))
+
+        # gloves
+        if r["gloves"]:
+            gr = dp(10)
+            self._ig.add(Color(0.15, 0.55, 1.0, 1))
+            ox = math.cos(self.facing + 1.2) * rad * 1.2
+            oy = math.sin(self.facing + 1.2) * rad * 1.2
+            self._ig.add(Ellipse(pos=(px + ox - gr, py + oy - gr), size=(gr * 2, gr * 2)))
+            ox2 = math.cos(self.facing - 1.2) * rad * 1.2
+            oy2 = math.sin(self.facing - 1.2) * rad * 1.2
+            self._ig.add(Ellipse(pos=(px + ox2 - gr, py + oy2 - gr), size=(gr * 2, gr * 2)))
+
+        # crown if knockouts
+        if r["crown_knockouts"] and self.knockouts > 0:
+            self._ig.add(Color(1.0, 0.8, 0.1, 1))
+            self._ig.add(RoundedRectangle(pos=(px - 14, py + rad + 2), size=(28, 8), radius=[2] * 4))
+
+        # aim
+        self._ig.add(Color(1, 1, 1, 0.7))
+        self._ig.add(Line(points=[px, py, px + math.cos(self.facing) * 36, py + math.sin(self.facing) * 36], width=1.5))
+
+        for b in self._bullets:
+            bx = self.x + b["x"] * self.width
+            by = self.y + b["y"] * self.height
+            self._ig.add(Color(1, 0.2, 0.2, 0.9))
+            self._ig.add(Ellipse(pos=(bx - 4, by - 4), size=(8, 8)))
