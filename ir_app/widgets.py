@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import math
 from kivy.clock import Clock
 from kivy.graphics import Color, RoundedRectangle, Ellipse, Line
@@ -10,6 +9,7 @@ from kivy.uix.widget import Widget
 
 
 class GlassPanel(BoxLayout):
+    """Simulated liquid glass — alpha adjustable (unlike Apple system Liquid Glass)."""
     alpha = NumericProperty(0.38)
     radius = NumericProperty(dp(22))
 
@@ -23,7 +23,6 @@ class GlassPanel(BoxLayout):
             self._bg = RoundedRectangle(radius=[self.radius] * 4)
             self._edge = Color(0.55, 0.9, 1.0, min(0.6, self.alpha + 0.25))
             self._line = Line(width=1.4, rounded_rectangle=(0, 0, 10, 10, self.radius))
-            # soft rainbow edge hint
             self._edge2 = Color(0.9, 0.4, 1.0, 0.12)
             self._line2 = Line(width=2.0, rounded_rectangle=(0, 0, 10, 10, self.radius))
         self.bind(pos=self._sync, size=self._sync, alpha=self._on_alpha, radius=self._sync)
@@ -62,13 +61,7 @@ class NeonBG(Widget):
         with self.canvas:
             Color(0.01, 0.01, 0.03, 1)
             RoundedRectangle(pos=self.pos, size=self.size)
-            palette = [
-                (0.0, 0.9, 1.0),
-                (0.65, 0.2, 1.0),
-                (1.0, 0.25, 0.7),
-                (0.2, 1.0, 0.55),
-                (1.0, 0.55, 0.15),
-            ]
+            palette = [(0.0, 0.9, 1.0), (0.65, 0.2, 1.0), (1.0, 0.25, 0.7), (0.2, 1.0, 0.55), (1.0, 0.55, 0.15)]
             for i, (r, g, b) in enumerate(palette * 4):
                 x = self.x + self.width * (0.12 + 0.76 * abs(math.sin(self._t * 0.35 + i * 0.7)))
                 y = self.y + self.height * (0.1 + 0.8 * abs(math.cos(self._t * 0.28 + i * 0.9)))
@@ -90,24 +83,19 @@ class BallWidget(Widget):
         self.canvas.clear()
         if self.width < 4 or self.height < 4:
             return
-        cx = self.center_x
-        cy = self.center_y
+        cx, cy = self.center_x, self.center_y
         r = min(self.width, self.height) * 0.45
         with self.canvas:
             Color(*self.team_rgb, 0.95)
             Ellipse(pos=(cx - r, cy - r), size=(r * 2, r * 2))
-            # pattern rings
-            rings = int(self.pattern) % 4 + 1
-            for i in range(rings):
+            for i in range(int(self.pattern) % 4 + 1):
                 rr = r * (0.35 + i * 0.18)
                 Color(1, 1, 1, 0.22)
                 Line(circle=(cx, cy, rr), width=1.2)
-            # eyes
             eye_off = r * (0.22 + (int(self.face) % 3) * 0.04)
             eye_y = cy + r * 0.15
             Color(0, 0, 0, 0.9)
             Ellipse(pos=(cx - eye_off - 3, eye_y - 3), size=(6, 6))
             Ellipse(pos=(cx + eye_off - 3, eye_y - 3), size=(6, 6))
-            # highlight
             Color(1, 1, 1, 0.35)
             Ellipse(pos=(cx - r * 0.45, cy + r * 0.15), size=(r * 0.35, r * 0.22))

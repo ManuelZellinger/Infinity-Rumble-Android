@@ -1,22 +1,20 @@
-# Infinity Rumble (Android / Python)
+# Infinity Rumble — Android (Python / Kivy)
 
-Kivy client for Android (Buildozer) with **adjustable glass** (alpha + blur strength).
+Same feature set as the Apple Swift repo, built for **Android** with **Python + Kivy**.
 
-## Run desktop
+| Area | Implementation |
+|------|----------------|
+| UI | Kivy |
+| Glass | Simulated (alpha + blur strength **sliders** — possible here, not on Apple Liquid Glass) |
+| QR generate | `qrcode` library → PNG texture |
+| QR scan | Placeholder (camera permissions + zxing via pyjnius later) |
+| Arena | Kivy Canvas |
+| Storage | JsonStore |
+| Multiplayer | websocket-client stub |
+
+Sister repo (Apple / Swift): [Infinity-Rumble-Swift](https://github.com/ManuelZellinger/Infinity-Rumble-Swift)
+
 ```bash
 pip install -r requirements.txt
 python main.py
-```
-
-## Features
-- Home with neon background
-- Settings: glass alpha/blur, auto-focus/shoot, language, audio toggles
-- Friends: account create, +/− selection, manual add
-- Play setup: modes, teams, lobby kinds
-- Simple arena canvas (move + shoot + tracer)
-- Ball face/pattern preview (team color fixed)
-
-## Android
-```bash
-buildozer android debug
 ```

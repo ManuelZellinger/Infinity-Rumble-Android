@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 from pathlib import Path
 from kivy.storage.jsonstore import JsonStore
 
@@ -17,24 +16,25 @@ DEFAULTS = {
     "particles": True,
     "tracers": True,
     "joystick_size": 1.0,
+    "camera_mode": 0,
     "first_name": "",
     "last_name": "",
     "face_id": 0,
     "pattern_id": 0,
     "friends": [],
+    "selected_friends": [],
     "last_mode": "box",
+    "last_lobby": "onlineOnly",
     "team_count": 2,
     "per_team": 3,
+    "server_url": "wss://example.com/rumble",
 }
 
-
 def load() -> dict:
-    if not _STORE.exists("settings"):
-        return dict(DEFAULTS)
     data = dict(DEFAULTS)
-    data.update(_STORE.get("settings"))
+    if _STORE.exists("settings"):
+        data.update(_STORE.get("settings"))
     return data
-
 
 def save(data: dict) -> None:
     _STORE.put("settings", **data)

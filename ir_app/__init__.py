@@ -1,1 +1,1 @@
-# Infinity Rumble Android package
+# Infinity Rumble Android

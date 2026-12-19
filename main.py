@@ -1,4 +1,4 @@
-"""Infinity Rumble – Python/Kivy Android client."""
+"""Infinity Rumble – Android (Python/Kivy). Feature-parity client with the Swift app."""
 from __future__ import annotations
 
 from kivy.app import App
