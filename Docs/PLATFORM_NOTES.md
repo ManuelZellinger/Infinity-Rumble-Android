@@ -1,16 +1,11 @@
-# Platform notes — Android vs Apple
+# Platform notes
 
-Infinity Rumble Android mirrors **game features** of the Swift app. These **Apple-only** system APIs have **no equivalent** and are intentionally not faked as “Siri”:
+| Target | How |
+|--------|-----|
+| Android | Buildozer + `buildozer.spec` |
+| Windows | Kivy desktop window — same `main.py` |
+| Linux / macOS desktop | same |
 
-| Apple API | Android approach |
-|-----------|------------------|
-| App Intents / Siri / Shortcuts | — (use launcher shortcuts / notification actions later) |
-| TipKit | In-app Label tips only |
-| NSUserActivity Handoff | — |
-| Game Center matchmaking | Own WebSocket server |
-| System Liquid Glass | **Python clone** (`liquid_glass.py`) with alpha/blur sliders |
-| UIKit Haptics | Optional `plyer` vibration later |
-| Core Image QR | `qrcode` + Pillow |
-| AVFoundation QR scan | Manual paste / future CameraX via pyjnius |
+Apple-only (not on this stack): Siri, Game Center, TipKit, Handoff, system Liquid Glass, Touch on Mac APIs.
 
-Shared product features: Home, Friends, QR payload format, ball face/pattern, play modes, teams, auto-shoot, tracers, settings, arena loop.
+Shared: game modes, friends QR payload format, glass UI (clone), arena, settings.
