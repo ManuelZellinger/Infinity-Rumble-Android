@@ -1,6 +1,6 @@
 # Infinity Rumble — Android (Python / Kivy)
 
-Feature-parity client with the Swift app. **Liquid Glass is cloned in pure Python** (not Apple’s private API): multi-layer blur panels, specular highlight, chromatic edge, interactive press scale. Strength is adjustable in Settings (Apple does not allow that).
+Same **game** features as the Swift app. **Liquid Glass is a Python clone** (adjustable). Apple system APIs (Siri, Game Center, TipKit, Handoff) are **not** available here — see [Docs/PLATFORM_NOTES.md](Docs/PLATFORM_NOTES.md).
 
 Sister: [Infinity-Rumble-Swift](https://github.com/ManuelZellinger/Infinity-Rumble-Swift)
 
