@@ -18,7 +18,8 @@ from kivy.uix.switch import Switch
 from kivy.uix.textinput import TextInput
 
 from .settings_store import save
-from .widgets import GlassPanel, NeonBG, BallWidget
+from .widgets import NeonBG, BallWidget
+from .liquid_glass import LiquidGlassPanel, LiquidGlassButton
 from .qrutil import friend_payload, make_qr_png_path, parse_friend_payload
 
 
@@ -30,30 +31,62 @@ def _t(de: str, en: str) -> str:
     return de if _app().settings.get("language", "de") == "de" else en
 
 
+def _glass_kwargs():
+    s = _app().settings
+    return dict(
+        glass_alpha=float(s.get("glass_alpha", 0.38)),
+        blur_strength=float(s.get("glass_blur", 0.55)),
+        interactive=bool(s.get("glass_interactive", True)),
+        use_tint=bool(s.get("glass_tint", False)),
+        tint_rgb=[0.2, 0.75, 0.95],
+    )
+
+
 class HomeScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         root = FloatLayout()
         self.bg = NeonBG()
         root.add_widget(self.bg)
-        self.panel = GlassPanel(size_hint=(0.9, 0.58), pos_hint={"center_x": 0.5, "center_y": 0.5})
-        self.panel.add_widget(Label(text="INFINITY RUMBLE", font_size="26sp", bold=True, color=(0.6, 1, 1, 1), size_hint_y=None, height=dp(40)))
-        self.panel.add_widget(Label(text="Android · Neon · Teams", font_size="12sp", color=(0.7, 0.7, 0.8, 1), size_hint_y=None, height=dp(22)))
-        for key, screen in [(("Spielen", "Play"), "play"), (("Freunde", "Friends"), "friends"), (("Einstellungen", "Settings"), "settings")]:
-            btn = Button(text=key[0], size_hint_y=None, height=dp(48), background_color=(0.15, 0.45, 0.75, 0.55))
-            btn.bind(on_release=lambda *_ , s=screen: setattr(self.manager, "current", s))
-            self.panel.add_widget(btn)
-            setattr(self, f"_btn_{screen}", btn)
+
+        self.panel = LiquidGlassPanel(
+            size_hint=(0.9, 0.62),
+            pos_hint={"center_x": 0.5, "center_y": 0.5},
+        )
+        self.panel.add_widget(Label(
+            text="INFINITY RUMBLE", font_size="26sp", bold=True,
+            color=(0.7, 1, 1, 1), size_hint_y=None, height=dp(40),
+        ))
+        self.panel.add_widget(Label(
+            text="Android · Liquid Glass Clone", font_size="12sp",
+            color=(0.75, 0.8, 0.9, 1), size_hint_y=None, height=dp(22),
+        ))
+
+        self._btn_play = LiquidGlassButton(text="Spielen", size_hint_y=None, height=dp(52))
+        self._btn_friends = LiquidGlassButton(text="Freunde", size_hint_y=None, height=dp(52))
+        self._btn_settings = LiquidGlassButton(text="Einstellungen", size_hint_y=None, height=dp(52))
+        self._btn_play.bind(on_release=lambda *_: setattr(self.manager, "current", "play"))
+        self._btn_friends.bind(on_release=lambda *_: setattr(self.manager, "current", "friends"))
+        self._btn_settings.bind(on_release=lambda *_: setattr(self.manager, "current", "settings"))
+        for b in (self._btn_play, self._btn_friends, self._btn_settings):
+            self.panel.add_widget(b)
+
         root.add_widget(self.panel)
         self.add_widget(root)
 
     def on_pre_enter(self, *args):
         s = _app().settings
-        self.panel.alpha = float(s.get("glass_alpha", 0.38))
+        kw = _glass_kwargs()
+        for key, val in kw.items():
+            setattr(self.panel, key, val)
+        for b in (self._btn_play, self._btn_friends, self._btn_settings):
+            b.glass_alpha = kw["glass_alpha"]
+            b.blur_strength = kw["blur_strength"]
+            b.use_tint = kw["use_tint"]
         self.bg.set_animated(bool(s.get("particles", True)))
-        self._btn_play.text = _t("Spielen", "Play")
-        self._btn_friends.text = _t("Freunde", "Friends")
-        self._btn_settings.text = _t("Einstellungen", "Settings")
+        self._btn_play.set_text(_t("Spielen", "Play"))
+        self._btn_friends.set_text(_t("Freunde", "Friends"))
+        self._btn_settings.set_text(_t("Einstellungen", "Settings"))
 
 
 class SettingsScreen(Screen):
@@ -62,30 +95,45 @@ class SettingsScreen(Screen):
         layout = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(8))
         layout.add_widget(Label(text="Settings", font_size="22sp", size_hint_y=None, height=dp(36)))
         layout.add_widget(Label(
-            text="Glass alpha/blur adjustable (Android). Apple Liquid Glass has no free slider.",
-            font_size="11sp", size_hint_y=None, height=dp(36)
+            text="Liquid-Glass-Klon: Transparenz & Blur einstellbar (bei Apple nicht möglich).",
+            font_size="11sp", size_hint_y=None, height=dp(40),
         ))
+
+        self.preview = LiquidGlassPanel(size_hint_y=None, height=dp(72))
+        self.preview.add_widget(Label(text="Glass Preview", color=(1, 1, 1, 0.9)))
+        layout.add_widget(self.preview)
+
         self.alpha_slider = Slider(min=0.15, max=0.85, value=0.38, size_hint_y=None, height=dp(28))
         self.blur_slider = Slider(min=0.0, max=1.0, value=0.55, size_hint_y=None, height=dp(28))
-        layout.add_widget(Label(text="Glass Transparenz", size_hint_y=None, height=dp(22)))
+        self.alpha_slider.bind(value=self._live)
+        self.blur_slider.bind(value=self._live)
+        layout.add_widget(Label(text="Transparenz (alpha)", size_hint_y=None, height=dp(20)))
         layout.add_widget(self.alpha_slider)
-        layout.add_widget(Label(text="Glass Blur (simuliert)", size_hint_y=None, height=dp(22)))
+        layout.add_widget(Label(text="Blur / Glow-Stärke", size_hint_y=None, height=dp(20)))
         layout.add_widget(self.blur_slider)
+
+        self.glass_interactive = Switch(active=True)
+        self.glass_tint = Switch(active=False)
         self.auto_shoot = Switch(active=False)
         self.auto_focus = Switch(active=True)
         self.particles = Switch(active=True)
         self.tracers = Switch(active=True)
-        for title, sw in [("Auto-Shoot", self.auto_shoot), ("Auto-Focus", self.auto_focus), ("Partikel", self.particles), ("Tracer", self.tracers)]:
-            row = BoxLayout(size_hint_y=None, height=dp(36))
+        for title, sw in [
+            ("Glass interaktiv", self.glass_interactive),
+            ("Glass Tint", self.glass_tint),
+            ("Auto-Shoot", self.auto_shoot),
+            ("Auto-Focus", self.auto_focus),
+            ("Partikel", self.particles),
+            ("Tracer", self.tracers),
+        ]:
+            row = BoxLayout(size_hint_y=None, height=dp(34))
             row.add_widget(Label(text=title))
             row.add_widget(sw)
             layout.add_widget(row)
+
         self.lang = Spinner(text="de", values=("de", "en"), size_hint_y=None, height=dp(40))
-        layout.add_widget(Label(text="Sprache", size_hint_y=None, height=dp(22)))
         layout.add_widget(self.lang)
-        self.server = TextInput(text="wss://example.com/rumble", multiline=False, size_hint_y=None, height=dp(40))
-        layout.add_widget(Label(text="WebSocket", size_hint_y=None, height=dp(22)))
-        layout.add_widget(self.server)
+
         save_btn = Button(text="Speichern", size_hint_y=None, height=dp(48), background_color=(0.1, 0.7, 0.5, 0.8))
         save_btn.bind(on_release=self._save)
         layout.add_widget(save_btn)
@@ -94,27 +142,36 @@ class SettingsScreen(Screen):
         layout.add_widget(back)
         self.add_widget(layout)
 
+    def _live(self, *_):
+        self.preview.glass_alpha = float(self.alpha_slider.value)
+        self.preview.blur_strength = float(self.blur_slider.value)
+        self.preview.use_tint = bool(self.glass_tint.active)
+        self.preview.interactive = bool(self.glass_interactive.active)
+
     def on_pre_enter(self, *args):
         s = _app().settings
         self.alpha_slider.value = float(s.get("glass_alpha", 0.38))
         self.blur_slider.value = float(s.get("glass_blur", 0.55))
+        self.glass_interactive.active = bool(s.get("glass_interactive", True))
+        self.glass_tint.active = bool(s.get("glass_tint", False))
         self.auto_shoot.active = bool(s.get("auto_shoot", False))
         self.auto_focus.active = bool(s.get("auto_focus", True))
         self.particles.active = bool(s.get("particles", True))
         self.tracers.active = bool(s.get("tracers", True))
         self.lang.text = s.get("language", "de")
-        self.server.text = s.get("server_url", "wss://example.com/rumble")
+        self._live()
 
     def _save(self, *_):
         app = _app()
         app.settings["glass_alpha"] = float(self.alpha_slider.value)
         app.settings["glass_blur"] = float(self.blur_slider.value)
+        app.settings["glass_interactive"] = bool(self.glass_interactive.active)
+        app.settings["glass_tint"] = bool(self.glass_tint.active)
         app.settings["auto_shoot"] = bool(self.auto_shoot.active)
         app.settings["auto_focus"] = bool(self.auto_focus.active)
         app.settings["particles"] = bool(self.particles.active)
         app.settings["tracers"] = bool(self.tracers.active)
         app.settings["language"] = self.lang.text
-        app.settings["server_url"] = self.server.text.strip()
         save(app.settings)
         self.manager.current = "home"
 
@@ -123,8 +180,7 @@ class FriendsScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(8))
-        self.title = Label(text="Freunde", font_size="22sp", size_hint_y=None, height=dp(36))
-        self.root_box.add_widget(self.title)
+        self.root_box.add_widget(Label(text="Freunde", font_size="22sp", size_hint_y=None, height=dp(36)))
         self.ball = BallWidget(size_hint_y=None, height=dp(80))
         self.root_box.add_widget(self.ball)
         self.info = Label(text="", size_hint_y=None, height=dp(28))
@@ -143,7 +199,7 @@ class FriendsScreen(Screen):
         qr_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         qr_btn = Button(text="QR zeigen")
         qr_btn.bind(on_release=self._show_qr)
-        scan_btn = Button(text="QR Code eintippen")
+        scan_btn = Button(text="QR / Name")
         scan_btn.bind(on_release=self._manual_scan)
         qr_row.add_widget(qr_btn)
         qr_row.add_widget(scan_btn)
@@ -161,19 +217,15 @@ class FriendsScreen(Screen):
         self.friends_box.bind(minimum_height=self.friends_box.setter("height"))
         self.root_box.add_widget(self.friends_box)
 
-        face_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        face_row.add_widget(Label(text="Face"))
-        self.face_slider = Slider(min=0, max=7, value=0, step=1)
+        for label, attr in [("Face", "face_slider"), ("Pattern", "pat_slider")]:
+            row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            row.add_widget(Label(text=label))
+            sl = Slider(min=0, max=7, value=0, step=1)
+            setattr(self, attr, sl)
+            row.add_widget(sl)
+            self.root_box.add_widget(row)
         self.face_slider.bind(value=self._on_face)
-        face_row.add_widget(self.face_slider)
-        self.root_box.add_widget(face_row)
-
-        pat_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        pat_row.add_widget(Label(text="Pattern"))
-        self.pat_slider = Slider(min=0, max=7, value=0, step=1)
         self.pat_slider.bind(value=self._on_pat)
-        pat_row.add_widget(self.pat_slider)
-        self.root_box.add_widget(pat_row)
 
         back = Button(text="Zurück", size_hint_y=None, height=dp(44))
         back.bind(on_release=lambda *_: setattr(self.manager, "current", "home"))
@@ -247,7 +299,8 @@ class FriendsScreen(Screen):
             row = BoxLayout(size_hint_y=None, height=dp(36))
             row.add_widget(Label(text=name))
             mark = "−" if name in selected else "+"
-            btn = Button(text=mark, size_hint_x=0.2, background_color=(0.8, 0.2, 0.2, 0.8) if name in selected else (0.2, 0.7, 0.3, 0.8))
+            btn = Button(text=mark, size_hint_x=0.2,
+                         background_color=(0.8, 0.2, 0.2, 0.8) if name in selected else (0.2, 0.7, 0.3, 0.8))
             btn.bind(on_release=lambda *_ , n=name: self._toggle(n))
             row.add_widget(btn)
             self.friends_box.add_widget(row)

@@ -7,6 +7,8 @@ _STORE = JsonStore(str(Path.home() / ".infinity_rumble_android.json"))
 DEFAULTS = {
     "glass_alpha": 0.38,
     "glass_blur": 0.55,
+    "glass_interactive": True,
+    "glass_tint": False,
     "auto_focus": True,
     "auto_shoot": False,
     "language": "de",

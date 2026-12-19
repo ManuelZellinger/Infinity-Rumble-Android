@@ -1,43 +1,15 @@
+"""Shared widgets — NeonBG + Ball; glass lives in liquid_glass.py."""
 from __future__ import annotations
+
 import math
 from kivy.clock import Clock
 from kivy.graphics import Color, RoundedRectangle, Ellipse, Line
 from kivy.metrics import dp
 from kivy.properties import NumericProperty, ListProperty
-from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.widget import Widget
 
-
-class GlassPanel(BoxLayout):
-    """Simulated liquid glass — alpha adjustable (unlike Apple system Liquid Glass)."""
-    alpha = NumericProperty(0.38)
-    radius = NumericProperty(dp(22))
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.orientation = kwargs.get("orientation", "vertical")
-        self.padding = dp(16)
-        self.spacing = dp(10)
-        with self.canvas.before:
-            self._fill = Color(0.12, 0.16, 0.26, self.alpha)
-            self._bg = RoundedRectangle(radius=[self.radius] * 4)
-            self._edge = Color(0.55, 0.9, 1.0, min(0.6, self.alpha + 0.25))
-            self._line = Line(width=1.4, rounded_rectangle=(0, 0, 10, 10, self.radius))
-            self._edge2 = Color(0.9, 0.4, 1.0, 0.12)
-            self._line2 = Line(width=2.0, rounded_rectangle=(0, 0, 10, 10, self.radius))
-        self.bind(pos=self._sync, size=self._sync, alpha=self._on_alpha, radius=self._sync)
-
-    def _on_alpha(self, *_):
-        self._fill.a = self.alpha
-        self._edge.a = min(0.6, self.alpha + 0.25)
-
-    def _sync(self, *_):
-        self._bg.pos = self.pos
-        self._bg.size = self.size
-        x, y, w, h = self.x, self.y, self.width, self.height
-        r = self.radius
-        self._line.rounded_rectangle = (x, y, w, h, r)
-        self._line2.rounded_rectangle = (x + 1, y + 1, max(0, w - 2), max(0, h - 2), r)
+# Re-export glass so older imports keep working
+from .liquid_glass import LiquidGlassPanel, LiquidGlassButton  # noqa: F401
 
 
 class NeonBG(Widget):
@@ -61,7 +33,13 @@ class NeonBG(Widget):
         with self.canvas:
             Color(0.01, 0.01, 0.03, 1)
             RoundedRectangle(pos=self.pos, size=self.size)
-            palette = [(0.0, 0.9, 1.0), (0.65, 0.2, 1.0), (1.0, 0.25, 0.7), (0.2, 1.0, 0.55), (1.0, 0.55, 0.15)]
+            palette = [
+                (0.0, 0.9, 1.0),
+                (0.65, 0.2, 1.0),
+                (1.0, 0.25, 0.7),
+                (0.2, 1.0, 0.55),
+                (1.0, 0.55, 0.15),
+            ]
             for i, (r, g, b) in enumerate(palette * 4):
                 x = self.x + self.width * (0.12 + 0.76 * abs(math.sin(self._t * 0.35 + i * 0.7)))
                 y = self.y + self.height * (0.1 + 0.8 * abs(math.cos(self._t * 0.28 + i * 0.9)))
