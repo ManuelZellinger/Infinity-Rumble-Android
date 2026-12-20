@@ -1,16 +1,13 @@
-# Infinity Rumble — Android & Windows (Python / Kivy)
+# Infinity Rumble — Android & Windows (Kivy)
 
-**Kernspiel** wie auf Apple (Menü, Freunde/QR-Payload, Play-Setup, Arena, Neon-UI).
-
-**Nicht Ziel:** jede Apple-System-API (Siri, Liquid Glass System, watchOS Crown, tvOS Focus, visionOS).
-
-Design: ähnlich, aber schlichter Glass-Klon. **Beste Designs = Swift-Hauptprojekt.**
+Kernspiel + **Cross-Play mit iOS** über gemeinsames WebSocket-JSON-Protokoll.
 
 ```bash
 pip install -r requirements.txt
 python main.py
+# optional server:
+python server/rumble_server.py
 ```
 
-Windows: gleiche Befehle. Android: Buildozer.
-
-Apple: [Infinity-Rumble-Swift](https://github.com/ManuelZellinger/Infinity-Rumble-Swift)
+Swift: https://github.com/ManuelZellinger/Infinity-Rumble-Swift  
+Protokoll: Docs/CROSSPLAY.md
