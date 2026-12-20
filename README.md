@@ -1,13 +1,18 @@
-# Infinity Rumble — Android & Windows (Kivy)
+# Infinity Rumble — Android **& Windows**
 
-Kernspiel + **Cross-Play mit iOS** über gemeinsames WebSocket-JSON-Protokoll.
+Eine Codebasis (Python/Kivy) für **Android** und **Microsoft Windows**.
 
 ```bash
 pip install -r requirements.txt
-python main.py
-# optional server:
-python server/rumble_server.py
+python main.py          # Windows / Desktop
+# Android: buildozer android debug
+python server/rumble_server.py   # optional Cross-Play
 ```
 
-Swift: https://github.com/ManuelZellinger/Infinity-Rumble-Swift  
-Protokoll: Docs/CROSSPLAY.md
+| Feature | Qualität |
+|---------|----------|
+| Kernspiel | ja |
+| Liquid Glass | **Klon** (ähnlich iOS) |
+| Cross-Play mit iPhone | WebSocket, gleiches Protokoll |
+
+**Beste Designs / echtes Liquid Glass:** [Infinity-Rumble-Swift](https://github.com/ManuelZellinger/Infinity-Rumble-Swift)
